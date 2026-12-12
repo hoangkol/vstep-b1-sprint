@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import { DashboardView } from './components/DashboardView';
 import { GrammarCheatView } from './components/GrammarCheatView';
 import { ListeningExamView } from './components/ListeningExamView';
+import { MockExamRoomView } from './components/MockExamRoomView';
 import { ReadingExamView } from './components/ReadingExamView';
 import { Sidebar } from './components/Sidebar';
 import { SpeakingLabView } from './components/SpeakingLabView';
@@ -9,7 +11,22 @@ import { VocabMindmapView } from './components/VocabMindmapView';
 import { WritingLabView } from './components/WritingLabView';
 import { VOCAB_TOPICS } from './data/vocabTopicsData';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import type { AppTab, ExamAttemptSummary, SavedWriting } from './types/vstep';
+import type {
+  AppTab,
+  ExamAttemptSummary,
+  MockExamRecord,
+  SavedWriting,
+} from './types/vstep';
+import {
+  detectInAppBrowser,
+  isIOSDevice,
+  isStandalonePWA,
+} from './utils/deviceCompat';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
@@ -33,6 +50,25 @@ export function App() {
     'vstep_b1_sprint_days',
     []
   );
+  const [mockExamHistory, setMockExamHistory] = useLocalStorage<MockExamRecord[]>(
+    'vstep_b1_mock_history',
+    []
+  );
+
+  // PWA Install Prompt & In-App Browser Notice
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [inAppInfo] = useState(() => detectInAppBrowser());
+  const [showInAppBanner, setShowInAppBanner] = useState(() => detectInAppBrowser().isInApp);
+  const [syncNotice, setSyncNotice] = useState('');
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
 
   const totalVocabCount = useMemo(
     () => VOCAB_TOPICS.reduce((acc, t) => acc + t.cards.length, 0),
@@ -59,8 +95,61 @@ export function App() {
     );
   };
 
+  const handleInstallPWA = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const res = await installPrompt.userChoice;
+    if (res.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  };
+
+  const handleExportBackup = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      masteredCardIds,
+      savedWritings,
+      practicedSpeakingCount,
+      examSummary,
+      completedDays,
+      mockExamHistory,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `vstep-b1-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setSyncNotice('Đã tải xuống file sao lưu tiến độ!');
+    window.setTimeout(() => setSyncNotice(''), 3000);
+  };
+
+  const handleImportBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text) as Record<string, unknown>;
+      if (Array.isArray(data.masteredCardIds)) setMasteredCardIds(data.masteredCardIds as string[]);
+      if (Array.isArray(data.savedWritings)) setSavedWritings(data.savedWritings as SavedWriting[]);
+      if (typeof data.practicedSpeakingCount === 'number') {
+        setPracticedSpeakingCount(data.practicedSpeakingCount);
+      }
+      if (data.examSummary && typeof data.examSummary === 'object') {
+        setExamSummary(data.examSummary as ExamAttemptSummary);
+      }
+      if (Array.isArray(data.completedDays)) setCompletedDays(data.completedDays as number[]);
+      if (Array.isArray(data.mockExamHistory)) {
+        setMockExamHistory(data.mockExamHistory as MockExamRecord[]);
+      }
+      setSyncNotice('Đã khôi phục tiến độ học thành công!');
+    } catch {
+      setSyncNotice('File JSON không hợp lệ, không thể nhập.');
+    }
+    window.setTimeout(() => setSyncNotice(''), 3500);
+  };
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 lg:flex-row">
+    <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 lg:flex-row">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -68,7 +157,26 @@ export function App() {
         totalVocabCount={totalVocabCount}
       />
 
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
+        {showInAppBanner && (
+          <div className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2.5 text-xs text-amber-950">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>
+                Bạn đang mở web trong <strong>{inAppInfo.appName}</strong>. Nghe audio hoạt động bình
+                thường, nhưng nếu muốn thu âm Speaking hãy bấm dấu <code>⋯</code> chọn{' '}
+                <strong>"Mở bằng Chrome / Safari"</strong> để micro không bị chặn.
+              </span>
+            </div>
+            <button
+              onClick={() => setShowInAppBanner(false)}
+              className="rounded p-1 hover:bg-amber-200"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {activeTab === 'dashboard' && (
           <DashboardView
             onNavigate={setActiveTab}
@@ -79,6 +187,22 @@ export function App() {
             examSummary={examSummary}
             completedDays={completedDays}
             onToggleDay={handleToggleDay}
+            canInstallPWA={Boolean(installPrompt)}
+            onInstallPWA={handleInstallPWA}
+            isIOS={isIOSDevice()}
+            isStandalone={isStandalonePWA()}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
+            syncNotice={syncNotice}
+          />
+        )}
+
+        {activeTab === 'mock-exam' && (
+          <MockExamRoomView
+            examHistory={mockExamHistory}
+            onSaveRecord={(record) =>
+              setMockExamHistory((prev) => [record, ...prev.slice(0, 19)])
+            }
           />
         )}
 

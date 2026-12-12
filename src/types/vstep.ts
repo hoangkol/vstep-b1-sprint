@@ -1,11 +1,27 @@
 export type AppTab =
   | 'dashboard'
+  | 'mock-exam'
   | 'vocab'
   | 'writing'
   | 'speaking'
   | 'reading'
   | 'listening'
   | 'grammar';
+
+export interface MockExamRecord {
+  id: string;
+  date: string;
+  candidateName: string;
+  mode: 'strict' | 'flexible';
+  listeningScore: number;
+  listeningCorrect: number;
+  readingScore: number;
+  readingCorrect: number;
+  writingScore: number;
+  speakingScore: number;
+  averageScore: number;
+  levelLabel: string;
+}
 
 export type VocabCategory = 'classic' | 'update2026';
 

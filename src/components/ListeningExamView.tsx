@@ -41,7 +41,23 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
   const [showTranscriptIds, setShowTranscriptIds] = useState<string[]>([]);
   const [saveToast, setSaveToast] = useState('');
 
-  const { isSupported, isSpeaking, activeLineIndex, speakSequence, stop } = useSpeech();
+  const {
+    isSupported,
+    isSpeaking,
+    activeLineIndex,
+    currentTime,
+    duration,
+    audioError,
+    playListeningTrack,
+    seekAudio,
+    setAudioRate,
+    stop,
+  } = useSpeech();
+
+  const formatSec = (s: number) => {
+    const sec = Math.max(0, Math.floor(s));
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  };
 
   useEffect(() => {
     return () => stop();
@@ -90,7 +106,7 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
       setPlayedTracks((prev) => [...prev, trackId]);
     }
 
-    speakSequence(track.lines, playbackRate, () => {
+    playListeningTrack(track.id, track.lines, playbackRate, () => {
       setPlayingTrackId(null);
     });
   };
@@ -226,10 +242,13 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
             {/* Speed selector */}
             <div className="flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 text-xs">
               <span className="text-slate-400">Tốc độ:</span>
-              {[0.85, 0.95, 1.1].map((r) => (
+              {[0.85, 1.0, 1.15].map((r) => (
                 <button
                   key={r}
-                  onClick={() => setPlaybackRate(r)}
+                  onClick={() => {
+                    setPlaybackRate(r);
+                    setAudioRate(r);
+                  }}
                   className={`rounded px-1.5 py-0.5 font-mono font-bold ${
                     playbackRate === r ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-700'
                   }`}
@@ -272,6 +291,13 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
           </div>
         )}
       </div>
+
+      {audioError && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {audioError}
+        </div>
+      )}
 
       {!isSupported && (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
@@ -334,7 +360,7 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
                       className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-700"
                     >
                       <Square className="h-3.5 w-3.5" />
-                      Dừng phát ({activeLineIndex + 1}/{track.lines.length})
+                      Dừng phát ({duration > 0 ? `${formatSec(currentTime)} / ${formatSec(duration)}` : `${activeLineIndex + 1}/${track.lines.length}`})
                     </button>
                   ) : (
                     <button
@@ -373,6 +399,27 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
               </div>
 
               {/* Transcript Box */}
+              {isThisPlaying && duration > 0 && (
+                <div className="mt-3 flex items-center gap-3 rounded-xl bg-slate-100 px-3 py-2">
+                  <span className="font-mono text-[11px] font-bold text-slate-600">
+                    {formatSec(currentTime)}
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={0.5}
+                    value={currentTime}
+                    disabled={strictExamMode && !submitted}
+                    onChange={(e) => seekAudio(parseFloat(e.target.value))}
+                    className="h-1.5 flex-1 cursor-pointer accent-sky-600 disabled:cursor-not-allowed"
+                  />
+                  <span className="font-mono text-[11px] font-bold text-slate-600">
+                    {formatSec(duration)}
+                  </span>
+                </div>
+              )}
+
               {transcriptVisible && (
                 <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
                   <div className="mb-2 text-xs font-bold uppercase tracking-wider text-sky-900">

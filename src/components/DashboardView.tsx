@@ -9,11 +9,15 @@ import {
   CalendarCheck,
   CheckCircle2,
   Circle,
+  ClipboardCheck,
+  Download,
   FileText,
   Headphones,
   Mic,
   Monitor,
+  Smartphone,
   Sparkles,
+  Upload,
 } from 'lucide-react';
 import {
   COMPUTER_EXAM_STEPS,
@@ -32,6 +36,13 @@ interface DashboardViewProps {
   examSummary: ExamAttemptSummary;
   completedDays: number[];
   onToggleDay: (day: number) => void;
+  canInstallPWA: boolean;
+  onInstallPWA: () => void;
+  isIOS: boolean;
+  isStandalone: boolean;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => void;
+  syncNotice: string;
 }
 
 function roundToHalf(value: number): number {
@@ -47,6 +58,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   examSummary,
   completedDays,
   onToggleDay,
+  canInstallPWA,
+  onInstallPWA,
+  isIOS,
+  isStandalone,
+  onExportBackup,
+  onImportBackup,
+  syncNotice,
 }) => {
   const [scores, setScores] = useState({
     listening: 4.0,
@@ -101,19 +119,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
-                onClick={() => onNavigate('vocab')}
+                onClick={() => onNavigate('mock-exam')}
                 className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-400"
               >
-                <Brain className="h-4 w-4" />
-                Học từ vựng Update ngay
+                <ClipboardCheck className="h-4 w-4" />
+                Vào Phòng Thi Thử 4 Kỹ Năng
               </button>
               <button
-                onClick={() => onNavigate('writing')}
+                onClick={() => onNavigate('vocab')}
                 className="inline-flex items-center gap-2 rounded-xl bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-xs transition hover:bg-white/25"
               >
-                <FileText className="h-4 w-4" />
-                Luyện Writing theo Template
+                <Brain className="h-4 w-4" />
+                Học từ vựng (Có Audio MP3)
               </button>
+              {canInstallPWA && (
+                <button
+                  onClick={onInstallPWA}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition hover:bg-emerald-400"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  Cài thành App trên máy
+                </button>
+              )}
             </div>
           </div>
 
@@ -435,6 +462,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </li>
               ))}
             </ol>
+          </div>
+
+          {/* Đồng bộ đa thiết bị & Cài App PWA */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="mb-2 flex items-center gap-2">
+              <Smartphone className="h-5 w-5 text-emerald-700" />
+              <h2 className="text-base font-bold text-slate-900">
+                Đồng bộ đa thiết bị &amp; Cài App (PWA)
+              </h2>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600">
+              Xuất tiến độ học (từ vựng đã thuộc, bài viết đã lưu, lịch sử thi thử) sang file JSON
+              để chuyển giữa điện thoại và máy tính.
+            </p>
+            {isIOS && !isStandalone && (
+              <div className="mt-2.5 rounded-xl bg-sky-50 p-2.5 text-[11px] text-sky-900">
+                <strong>Trên iPhone/iPad (Safari):</strong> Bấm nút <em>Chia sẻ (Share)</em> → chọn{' '}
+                <em>"Thêm vào MH chính" (Add to Home Screen)</em> để dùng như App độc lập.
+              </div>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                onClick={onExportBackup}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Xuất dữ liệu (.json)
+              </button>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                <Upload className="h-3.5 w-3.5" />
+                Nhập dữ liệu
+                <input
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) onImportBackup(f);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            {syncNotice && (
+              <p className="mt-2 text-xs font-bold text-emerald-700">{syncNotice}</p>
+            )}
           </div>
         </div>
       </section>

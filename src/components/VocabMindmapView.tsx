@@ -11,6 +11,7 @@ import {
   Sparkles,
   Volume2,
 } from 'lucide-react';
+import { VOCAB_AUDIO_MAP } from '../data/audioManifest';
 import { VOCAB_TOPICS } from '../data/vocabTopicsData';
 import { useSpeech } from '../hooks/useSpeech';
 import type { VocabCard } from '../types/vstep';
@@ -46,7 +47,7 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
   const [quizSeed, setQuizSeed] = useState(1);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
 
-  const { speakText, isSupported } = useSpeech();
+  const { speakText, isSupported, audioError } = useSpeech();
 
   const filteredTopics = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -266,6 +267,12 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
             </p>
           </div>
 
+          {audioError && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              {audioError}
+            </div>
+          )}
+
           {/* MODE 1: MINDMAP */}
           {mode === 'mindmap' && (
             <div className="space-y-6">
@@ -341,8 +348,10 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
                           <div className="flex items-center gap-1">
                             {isSupported && (
                               <button
-                                onClick={() => speakText(card.phrase)}
-                                title="Phát âm"
+                                onClick={() =>
+                                  speakText(card.phrase, { audioUrl: VOCAB_AUDIO_MAP[card.id] })
+                                }
+                                title="Phát âm chuẩn (MP3)"
                                 className="rounded-lg p-1.5 text-slate-500 hover:bg-blue-100 hover:text-blue-700"
                               >
                                 <Volume2 className="h-4 w-4" />
@@ -408,7 +417,9 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          speakText(currentCard.phrase);
+                          speakText(currentCard.phrase, {
+                            audioUrl: VOCAB_AUDIO_MAP[currentCard.id],
+                          });
                         }}
                         className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-700 shadow-xs transition hover:bg-blue-600 hover:text-white"
                       >
@@ -523,7 +534,11 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
                         </div>
                         {isSupported && (
                           <button
-                            onClick={() => speakText(q.card.phrase)}
+                            onClick={() =>
+                              speakText(q.card.phrase, {
+                                audioUrl: VOCAB_AUDIO_MAP[q.card.id],
+                              })
+                            }
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600"
                           >
                             <Volume2 className="h-4 w-4" />

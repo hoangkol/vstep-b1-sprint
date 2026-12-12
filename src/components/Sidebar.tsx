@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BookOpen,
   Brain,
+  ClipboardCheck,
   FileText,
   GraduationCap,
   Headphones,
@@ -34,6 +35,13 @@ const NAV_ITEMS: {
     icon: LayoutDashboard,
   },
   {
+    id: 'mock-exam',
+    label: 'Phòng Thi Thử 4 Kỹ Năng',
+    sublabel: 'Nghe · Đọc · Viết · Nói liên hoàn',
+    icon: ClipboardCheck,
+    badge: 'FULL',
+  },
+  {
     id: 'vocab',
     label: 'Từ vựng & Mindmap',
     sublabel: '14 Topics + 5 Update mới',
@@ -54,13 +62,13 @@ const NAV_ITEMS: {
   },
   {
     id: 'reading',
-    label: 'Thi thử Reading',
+    label: 'Luyện Reading',
     sublabel: '4 Passages · 40 câu (60p)',
     icon: BookOpen,
   },
   {
     id: 'listening',
-    label: 'Thi thử Listening',
+    label: 'Luyện Listening',
     sublabel: '3 Parts · 35 câu (40p)',
     icon: Headphones,
   },
@@ -70,6 +78,18 @@ const NAV_ITEMS: {
     sublabel: '6 thì · Từ nối · Paraphrase',
     icon: Sparkles,
   },
+];
+
+const MOBILE_BOTTOM_ITEMS: {
+  id: AppTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'mock-exam', label: 'Thi thử', icon: ClipboardCheck },
+  { id: 'vocab', label: 'Từ vựng', icon: Brain },
+  { id: 'writing', label: 'Viết', icon: FileText },
+  { id: 'speaking', label: 'Nói', icon: Mic },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -130,7 +150,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                           isActive
                             ? 'bg-white/20 text-white'
-                            : 'bg-slate-800 text-slate-300'
+                            : item.id === 'mock-exam'
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-300'
                         }`}
                       >
                         {item.badge}
@@ -204,14 +226,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div className="w-72 max-w-[85vw] shadow-2xl">{navContent}</div>
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="w-72 max-w-[85vw] overflow-y-auto shadow-2xl">{navContent}</div>
           <div
             className="flex-1 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
         </div>
       )}
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="fixed right-0 bottom-0 left-0 z-30 flex border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-md lg:hidden">
+        {MOBILE_BOTTOM_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => handleSelect(item.id)}
+              className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] font-bold transition ${
+                isActive ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </>
   );
 };
