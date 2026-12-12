@@ -1,9 +1,16 @@
-const CACHE_NAME = 'vstep-b1-sprint-v2';
+const CACHE_NAME = 'vstep-b1-sprint-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png'])
+      cache.addAll([
+        './',
+        './index.html',
+        './manifest.webmanifest',
+        './favicon.svg',
+        './icon-192.png',
+        './apple-touch-icon.png',
+      ])
     )
   );
   self.skipWaiting();

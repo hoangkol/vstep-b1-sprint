@@ -4,11 +4,11 @@ import {
   Brain,
   ClipboardCheck,
   FileText,
-  GraduationCap,
   Headphones,
   LayoutDashboard,
   Menu,
   Mic,
+  Phone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -108,18 +108,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const navContent = (
     <div className="flex h-full flex-col justify-between bg-slate-900 text-slate-100">
       <div>
-        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/30">
-            <GraduationCap className="h-6 w-6" />
-          </div>
-          <div>
+        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-4">
+          <img
+            src="./icon-192.png"
+            alt="VSTEP B1 Sprint Logo"
+            className="h-11 w-11 shrink-0 rounded-xl object-cover shadow-lg shadow-blue-600/30 ring-1 ring-white/15"
+          />
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-base font-bold tracking-tight text-white">VSTEP B1</span>
               <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">
                 Sprint
               </span>
             </div>
-            <p className="text-xs text-slate-400">Ôn cấp tốc 4 kỹ năng</p>
+            <p className="truncate text-[11px] text-slate-400">Nguyễn Lê Hoàng · 0911119512</p>
           </div>
         </div>
 
@@ -193,6 +195,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             Mục tiêu đậu B1: Trung bình 4 kỹ năng đạt <strong className="text-white">≥ 4.0 / 10</strong>.
           </p>
         </div>
+
+        <div className="mt-3 border-t border-slate-800/80 pt-3 text-center text-[11px] leading-relaxed text-slate-400">
+          <div className="font-medium text-slate-300">Copyright © 2026 Nguyễn Lê Hoàng</div>
+          <a
+            href="tel:0911119512"
+            className="mt-0.5 inline-flex items-center gap-1 font-mono font-semibold text-amber-300 transition hover:text-amber-200"
+          >
+            <Phone className="h-3 w-3" />
+            0911119512
+          </a>
+        </div>
       </div>
     </div>
   );
@@ -203,16 +216,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside className="hidden w-72 shrink-0 lg:block">{navContent}</aside>
 
       {/* Mobile Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-3 text-white lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-slate-900 px-4 py-2.5 text-white lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600">
-            <GraduationCap className="h-5 w-5" />
-          </div>
+          <img
+            src="./icon-192.png"
+            alt="VSTEP B1 Sprint"
+            className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/15"
+          />
           <div>
-            <span className="text-sm font-bold">VSTEP B1 Sprint</span>
-            <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-              2025–2026
-            </span>
+            <div className="flex items-center">
+              <span className="text-sm font-bold">VSTEP B1 Sprint</span>
+              <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                2025–2026
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400">Nguyễn Lê Hoàng · 0911119512</div>
           </div>
         </div>
         <button

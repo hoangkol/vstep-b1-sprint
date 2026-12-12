@@ -1,7 +1,7 @@
 {
   "name": "VSTEP B1 Sprint — Ôn Thi Cấp Tốc",
   "short_name": "VSTEP B1",
-  "description": "Web app ôn thi cấp tốc chứng chỉ tiếng Anh B1 VSTEP 4 kỹ năng (cập nhật 2025–2026) có Audio bản ngữ và Phòng thi thử.",
+  "description": "Web app ôn thi cấp tốc chứng chỉ tiếng Anh B1 VSTEP 4 kỹ năng (cập nhật 2025–2026) — Nguyễn Lê Hoàng.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,6 +10,12 @@
   "background_color": "#f8fafc",
   "lang": "vi",
   "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./icon-192.png",
       "sizes": "192x192",

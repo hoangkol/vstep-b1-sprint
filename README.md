@@ -38,3 +38,8 @@ Tạo lại kho MP3 (tùy chọn, dùng Python + `edge-tts` + `ffmpeg`):
 node scripts/export_audio_tasks.mjs
 python scripts/generate_audio.py
 ```
+
+---
+
+**Copyright © 2026 Nguyễn Lê Hoàng · 0911119512**
+

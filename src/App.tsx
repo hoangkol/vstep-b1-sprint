@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, MessageCircle, Phone, X } from 'lucide-react';
 import { DashboardView } from './components/DashboardView';
 import { GrammarCheatView } from './components/GrammarCheatView';
 import { ListeningExamView } from './components/ListeningExamView';
@@ -157,7 +157,8 @@ export function App() {
         totalVocabCount={totalVocabCount}
       />
 
-      <main className="min-w-0 flex-1 overflow-y-auto pb-20 lg:pb-0">
+      <main className="flex min-w-0 flex-1 flex-col justify-between overflow-y-auto pb-20 lg:pb-0">
+        <div>
         {showInAppBanner && (
           <div className="flex items-center justify-between gap-3 bg-amber-100 px-4 py-2.5 text-xs text-amber-950">
             <div className="flex items-center gap-2">
@@ -252,6 +253,42 @@ export function App() {
         )}
 
         {activeTab === 'grammar' && <GrammarCheatView />}
+        </div>
+
+        {/* Global Contact & Copyright Footer */}
+        <footer className="mt-8 border-t border-slate-200 bg-white px-4 py-4 text-xs text-slate-600 sm:px-8">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2.5 sm:flex-row">
+            <div className="flex items-center gap-2.5 text-center sm:text-left">
+              <img
+                src="./icon-192.png"
+                alt="VSTEP B1 Icon"
+                className="hidden h-6 w-6 rounded-md object-cover sm:block"
+              />
+              <span className="font-semibold text-slate-800">
+                Copyright © 2026 Nguyễn Lê Hoàng · 0911119512
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <a
+                href="tel:0911119512"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-100"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Gọi 0911119512
+              </a>
+              <a
+                href="https://zalo.me/0911119512"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-3 py-1.5 font-semibold text-sky-700 transition hover:bg-sky-100"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Liên hệ Zalo
+              </a>
+            </div>
+          </div>
+        </footer>
       </main>
     </div>
   );
