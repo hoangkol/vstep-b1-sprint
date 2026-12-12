@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -23,13 +23,14 @@ import {
 } from 'lucide-react';
 import { SPEAKING_AUDIO_MAP, TEST_AUDIO_URL } from '../data/audioManifest';
 import { LISTENING_TRACKS } from '../data/listeningData';
-import { READING_PASSAGES } from '../data/readingData';
+import { READING_EXAM_SETS } from '../data/readingData';
 import {
   SPEAKING_PART1_SETS,
   SPEAKING_PART2_ITEMS,
   SPEAKING_PART3_ITEMS,
 } from '../data/speakingData';
 import { WRITING_PROMPTS } from '../data/writingData';
+import { useLocalStorage } from '../hooks/useLocalStorage';
 import { type RecordedClip, useRecorder } from '../hooks/useRecorder';
 import { useSpeech } from '../hooks/useSpeech';
 import { useTimer } from '../hooks/useTimer';
@@ -38,6 +39,7 @@ import type { MockExamRecord } from '../types/vstep';
 interface MockExamRoomViewProps {
   examHistory: MockExamRecord[];
   onSaveRecord: (record: MockExamRecord) => void;
+  onExamActiveChange?: (active: boolean) => void;
 }
 
 type ExamStage = 'lobby' | 'in-exam' | 'result';
@@ -86,13 +88,25 @@ function estimateWritingScore(text1: string, text2: string): number {
 export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
   examHistory,
   onSaveRecord,
+  onExamActiveChange,
 }) => {
   // Stage & Setup
   const [stage, setStage] = useState<ExamStage>('lobby');
-  const [candidateName, setCandidateName] = useState('Nguyễn Văn An');
-  const [candidateId, setCandidateId] = useState('VSTEP-2026-01');
+  const [candidateName, setCandidateName] = useLocalStorage<string>(
+    'vstep_b1_candidate_name',
+    'Nguyễn Văn An'
+  );
+  const [candidateId, setCandidateId] = useLocalStorage<string>(
+    'vstep_b1_candidate_id',
+    'VSTEP-2026-01'
+  );
   const [mode, setMode] = useState<ExamMode>('strict');
-  const [bundleIndex, setBundleIndex] = useState<0 | 1>(0);
+  const [bundleIndex, setBundleIndex] = useState<0 | 1 | 2>(0);
+
+  useEffect(() => {
+    onExamActiveChange?.(stage === 'in-exam');
+    return () => onExamActiveChange?.(false);
+  }, [stage, onExamActiveChange]);
 
   // Active exam state
   const [currentSkill, setCurrentSkill] = useState<SkillKey>('listening');
@@ -145,29 +159,43 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
     stopRecording,
   } = useRecorder();
 
-  // Prompt Bundles (0: Update 2025-2026, 1: Kinh điển)
+  // Prompt Bundles (0: B1 Dễ, 1: Kinh điển, 2: Update 2025-2026)
+  const activeReadingPassages = useMemo(
+    () => (READING_EXAM_SETS[bundleIndex] || READING_EXAM_SETS[0]).passages,
+    [bundleIndex]
+  );
+
   const writingTask1Prompt = useMemo(() => {
     const t1 = WRITING_PROMPTS.filter((p) => p.taskType === 'task1');
-    return bundleIndex === 0 ? t1[1] || t1[0] : t1[0];
+    if (bundleIndex === 0) return t1[0];
+    if (bundleIndex === 1) return t1[3] || t1[0];
+    return t1[1] || t1[0];
   }, [bundleIndex]);
 
   const writingTask2Prompt = useMemo(() => {
     const t2 = WRITING_PROMPTS.filter((p) => p.taskType === 'task2');
-    return bundleIndex === 0 ? t2[0] : t2[3] || t2[0];
+    if (bundleIndex === 0) return t2[5] || t2[0];
+    if (bundleIndex === 1) return t2[4] || t2[0];
+    return t2[0];
   }, [bundleIndex]);
 
-  const spPart1Set = useMemo(
-    () => (bundleIndex === 0 ? SPEAKING_PART1_SETS[1] || SPEAKING_PART1_SETS[0] : SPEAKING_PART1_SETS[0]),
-    [bundleIndex]
-  );
-  const spPart2Item = useMemo(
-    () => (bundleIndex === 0 ? SPEAKING_PART2_ITEMS[0] : SPEAKING_PART2_ITEMS[1] || SPEAKING_PART2_ITEMS[0]),
-    [bundleIndex]
-  );
-  const spPart3Item = useMemo(
-    () => (bundleIndex === 0 ? SPEAKING_PART3_ITEMS[1] || SPEAKING_PART3_ITEMS[0] : SPEAKING_PART3_ITEMS[0]),
-    [bundleIndex]
-  );
+  const spPart1Set = useMemo(() => {
+    if (bundleIndex === 0) return SPEAKING_PART1_SETS[0];
+    if (bundleIndex === 1) return SPEAKING_PART1_SETS[3] || SPEAKING_PART1_SETS[0];
+    return SPEAKING_PART1_SETS[1] || SPEAKING_PART1_SETS[0];
+  }, [bundleIndex]);
+
+  const spPart2Item = useMemo(() => {
+    if (bundleIndex === 0) return SPEAKING_PART2_ITEMS[1] || SPEAKING_PART2_ITEMS[0];
+    if (bundleIndex === 1) return SPEAKING_PART2_ITEMS[2] || SPEAKING_PART2_ITEMS[0];
+    return SPEAKING_PART2_ITEMS[0];
+  }, [bundleIndex]);
+
+  const spPart3Item = useMemo(() => {
+    if (bundleIndex === 0) return SPEAKING_PART3_ITEMS[0];
+    if (bundleIndex === 1) return SPEAKING_PART3_ITEMS[2] || SPEAKING_PART3_ITEMS[0];
+    return SPEAKING_PART3_ITEMS[1] || SPEAKING_PART3_ITEMS[0];
+  }, [bundleIndex]);
 
   const finalizeExam = () => {
     stopAudio();
@@ -274,8 +302,8 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
     []
   );
   const totalReadingQ = useMemo(
-    () => READING_PASSAGES.reduce((a, p) => a + p.questions.length, 0),
-    []
+    () => activeReadingPassages.reduce((a, p) => a + p.questions.length, 0),
+    [activeReadingPassages]
   );
 
   const listeningCorrect = useMemo(() => {
@@ -290,13 +318,13 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
 
   const readingCorrect = useMemo(() => {
     let c = 0;
-    for (const p of READING_PASSAGES) {
+    for (const p of activeReadingPassages) {
       for (const q of p.questions) {
         if (readingAnswers[q.id] === q.correctIndex) c += 1;
       }
     }
     return c;
-  }, [readingAnswers]);
+  }, [activeReadingPassages, readingAnswers]);
 
   const listeningScore = roundToHalf((listeningCorrect / totalListeningQ) * 10);
   const readingScore = roundToHalf((readingCorrect / totalReadingQ) * 10);
@@ -488,28 +516,38 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
 
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Bộ đề Writing &amp; Speaking
+                  Bộ đề Reading, Writing &amp; Speaking
                 </label>
-                <div className="flex gap-2">
+                <div className="grid gap-2 sm:grid-cols-3">
                   <button
                     onClick={() => setBundleIndex(0)}
-                    className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
                       bundleIndex === 0
-                        ? 'border-amber-500 bg-amber-50 text-amber-950'
-                        : 'border-slate-200 text-slate-700'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
-                    Đề số 1 (Update 2025–26)
+                    Đề 1 · B1 Dễ
                   </button>
                   <button
                     onClick={() => setBundleIndex(1)}
-                    className={`flex-1 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
                       bundleIndex === 1
-                        ? 'border-amber-500 bg-amber-50 text-amber-950'
-                        : 'border-slate-200 text-slate-700'
+                        ? 'border-sky-500 bg-sky-50 text-sky-950'
+                        : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
-                    Đề số 2 (Kinh điển)
+                    Đề 2 · Kinh điển
+                  </button>
+                  <button
+                    onClick={() => setBundleIndex(2)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      bundleIndex === 2
+                        ? 'border-amber-500 bg-amber-50 text-amber-950'
+                        : 'border-slate-200 text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    Đề 3 · Update 2026
                   </button>
                 </div>
               </div>
@@ -592,7 +630,24 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
 
     const tracksInLPart = LISTENING_TRACKS.filter((t) => t.partNumber === listeningPart);
     const activePassage =
-      READING_PASSAGES.find((p) => p.partNumber === readingPart) || READING_PASSAGES[0];
+      activeReadingPassages.find((p) => p.partNumber === readingPart) || activeReadingPassages[0];
+
+    const renderParagraphWithHighlights = (text: string, highlights?: string[]) => {
+      if (!highlights || highlights.length === 0) return text;
+      const escaped = highlights.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+      const parts = text.split(regex);
+      return parts.map((part, idx) => {
+        const isMatch = highlights.some((h) => h.toLowerCase() === part.toLowerCase());
+        return isMatch ? (
+          <strong key={idx} className="rounded bg-amber-100 px-1 font-bold text-amber-950">
+            {part}
+          </strong>
+        ) : (
+          <React.Fragment key={idx}>{part}</React.Fragment>
+        );
+      });
+    };
 
     return (
       <div className="mx-auto flex max-w-7xl flex-col gap-4 p-3 sm:p-5">
@@ -740,7 +795,7 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
                           <div className="space-y-1.5">
                             {q.options.map((opt, idx) => (
                               <button
-                                key={opt}
+                                key={`${q.id}-${idx}`}
                                 onClick={() =>
                                   setListeningAnswers((prev) => ({ ...prev, [q.id]: idx }))
                                 }
@@ -769,7 +824,7 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
         {currentSkill === 'reading' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
-              {READING_PASSAGES.map((p) => (
+              {activeReadingPassages.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setReadingPart(p.partNumber)}
@@ -795,7 +850,7 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
                   {activePassage.paragraphs.map((para, i) => (
                     <p key={i}>
                       <span className="mr-1.5 font-mono text-xs text-slate-400">[{i + 1}]</span>
-                      {para}
+                      {renderParagraphWithHighlights(para, activePassage.highlightWords)}
                     </p>
                   ))}
                 </div>
@@ -815,7 +870,7 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
                       <div className="space-y-1.5">
                         {q.options.map((opt, idx) => (
                           <button
-                            key={opt}
+                            key={`${q.id}-${idx}`}
                             onClick={() =>
                               setReadingAnswers((prev) => ({ ...prev, [q.id]: idx }))
                             }
@@ -1290,8 +1345,8 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
             {(
               [
                 { id: 'summary', label: 'Tổng quan' },
-                { id: 'listening', label: 'Đáp án Nghe (35)' },
-                { id: 'reading', label: 'Đáp án Đọc (40)' },
+                { id: 'listening', label: `Đáp án Nghe (${totalListeningQ})` },
+                { id: 'reading', label: `Đáp án Đọc (${totalReadingQ})` },
                 { id: 'writing', label: 'Đối chiếu Viết' },
                 { id: 'speaking', label: 'Nghe lại Nói' },
               ] as const
@@ -1382,7 +1437,7 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
 
       {reviewTab === 'reading' && (
         <div className="space-y-4">
-          {READING_PASSAGES.map((p) => (
+          {activeReadingPassages.map((p) => (
             <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-5">
               <h3 className="mb-3 text-base font-extrabold text-slate-900">
                 Passage {p.partNumber}: {p.title}
@@ -1464,6 +1519,26 @@ export const MockExamRoomView: React.FC<MockExamRoomViewProps> = ({
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
                   <AlertCircle className="h-4 w-4" /> Bạn chưa thu âm Part {p} trong lượt thi này.
                 </p>
+              )}
+              {p === 1 && (
+                <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                  <div className="font-bold text-emerald-700">Gợi ý trả lời Part 1:</div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {spPart1Set.topics.map((topic) => (
+                      <div key={topic.topicName} className="space-y-1.5 rounded-lg bg-white p-2.5">
+                        <div className="font-bold text-blue-900">{topic.topicName}</div>
+                        {topic.questions.map((q, idx) => (
+                          <div key={q.question}>
+                            <div className="font-semibold text-slate-800">
+                              {idx + 1}. {q.question}
+                            </div>
+                            <div className="text-slate-600">→ {q.sample}</div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
               {p === 2 && (
                 <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 font-sans text-xs text-slate-700">

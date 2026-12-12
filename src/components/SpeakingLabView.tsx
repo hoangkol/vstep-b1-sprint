@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  CheckSquare,
   Clock,
+  Download,
   Eye,
   EyeOff,
   Mic,
@@ -35,10 +37,12 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
   const [part3Index, setPart3Index] = useState(0);
   const [showSample, setShowSample] = useState(false);
   const [enableTranscript, setEnableTranscript] = useState(true);
+  const [showChecklist, setShowChecklist] = useState(false);
+  const [checkedCriteria, setCheckedCriteria] = useState<string[]>([]);
 
   const [phase, setPhase] = useState<ExamPhase>('idle');
 
-  const { speakText, isSupported: ttsSupported, audioError } = useSpeech();
+  const { speakText, stop: stopAudio, isSupported: ttsSupported, audioError } = useSpeech();
   const {
     micError,
     clip,
@@ -95,9 +99,14 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
   };
 
   const switchPartTab = (tab: SpeakingPartTab) => {
+    const nextPrep = tab === 'part1' ? 10 : 60;
     setPartTab(tab);
     setShowSample(false);
-    handleResetSession();
+    stopAudio();
+    stopRecording();
+    timer.reset(nextPrep, false);
+    setPhase('idle');
+    setMicError('');
   };
 
   const activePart1 = SPEAKING_PART1_SETS[part1Index] || SPEAKING_PART1_SETS[0];
@@ -295,6 +304,84 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
               Bản ghi âm ({clip.durationSec}s · {clip.mimeType.split(';')[0]}):
             </span>
             <audio controls src={clip.audioUrl} className="h-8 max-w-full flex-1" />
+            <a
+              href={clip.audioUrl}
+              download={`vstep-speaking-${partTab}.${clip.mimeType.includes('mp4') ? 'm4a' : 'webm'}`}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Tải ghi âm
+            </a>
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Self-Assessment Checklist (4 VSTEP Criteria) */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            onClick={() => setShowChecklist((v) => !v)}
+            className="inline-flex items-center gap-2 text-xs font-extrabold text-slate-800 hover:text-blue-700 sm:text-sm"
+          >
+            <CheckSquare className="h-4 w-4 text-emerald-600" />
+            Checklist tự chấm Speaking B1 (4 tiêu chí VSTEP) · Đã đạt {checkedCriteria.length}/4
+          </button>
+          <span className="text-[11px] font-semibold text-slate-500">
+            {checkedCriteria.length >= 3
+              ? 'Đạt tốt chuẩn B1!'
+              : 'Nghe lại bản ghi âm và tích vào tiêu chí đã đạt'}
+          </span>
+        </div>
+
+        {showChecklist && (
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                id: 'fluency',
+                title: '1. Trôi chảy & Độ dài',
+                desc: 'Nói liên tục, không ngắt quãng quá 3 giây, trả lời hết ý gợi ý.',
+              },
+              {
+                id: 'vocab',
+                title: '2. Từ vựng & Paraphrase',
+                desc: 'Dùng được từ khóa chủ đề và từ nối (Firstly, However, In conclusion).',
+              },
+              {
+                id: 'grammar',
+                title: '3. Ngữ pháp cơ bản',
+                desc: 'Chia đúng thì chính (Hiện tại / Quá khứ / Modal verbs) ít lỗi nặng.',
+              },
+              {
+                id: 'pronunciation',
+                title: '4. Phát âm & Âm lượng',
+                desc: 'Âm lượng to rõ, bật âm cuối cơ bản (-s/-ed), ngắt nghỉ tự nhiên.',
+              },
+            ].map((item) => {
+              const checked = checkedCriteria.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  onClick={() =>
+                    setCheckedCriteria((prev) =>
+                      prev.includes(item.id)
+                        ? prev.filter((x) => x !== item.id)
+                        : [...prev, item.id]
+                    )
+                  }
+                  className={`rounded-xl border p-3 text-left transition ${
+                    checked
+                      ? 'border-emerald-400 bg-emerald-50/70'
+                      : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-slate-900">
+                    {checked ? '✅ ' : '⬜ '}
+                    {item.title}
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-600">{item.desc}</p>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -306,7 +393,10 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
             {SPEAKING_PART1_SETS.map((s, idx) => (
               <button
                 key={s.id}
-                onClick={() => setPart1Index(idx)}
+                onClick={() => {
+                  stopAudio();
+                  setPart1Index(idx);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   part1Index === idx
                     ? 'border-blue-600 bg-blue-50 text-blue-900'
@@ -382,7 +472,10 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
             {SPEAKING_PART2_ITEMS.map((item, idx) => (
               <button
                 key={item.id}
-                onClick={() => setPart2Index(idx)}
+                onClick={() => {
+                  stopAudio();
+                  setPart2Index(idx);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   part2Index === idx
                     ? 'border-blue-600 bg-blue-50 text-blue-900'
@@ -513,7 +606,10 @@ export const SpeakingLabView: React.FC<SpeakingLabViewProps> = ({ onRecordPracti
             {SPEAKING_PART3_ITEMS.map((item, idx) => (
               <button
                 key={item.id}
-                onClick={() => setPart3Index(idx)}
+                onClick={() => {
+                  stopAudio();
+                  setPart3Index(idx);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                   part3Index === idx
                     ? 'border-blue-600 bg-blue-50 text-blue-900'

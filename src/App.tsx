@@ -15,6 +15,7 @@ import type {
   AppTab,
   ExamAttemptSummary,
   MockExamRecord,
+  ReadingPassageRecord,
   SavedWriting,
 } from './types/vstep';
 import {
@@ -54,6 +55,10 @@ export function App() {
     'vstep_b1_mock_history',
     []
   );
+  const [readingProgress, setReadingProgress] = useLocalStorage<
+    Record<string, ReadingPassageRecord>
+  >('vstep_b1_reading_progress', {});
+  const [isMockExamInProgress, setIsMockExamInProgress] = useState(false);
 
   // PWA Install Prompt & In-App Browser Notice
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -74,6 +79,37 @@ export function App() {
     () => VOCAB_TOPICS.reduce((acc, t) => acc + t.cards.length, 0),
     []
   );
+
+  const completedReadingPassagesCount = useMemo(
+    () => Object.keys(readingProgress).length,
+    [readingProgress]
+  );
+
+  const latestMockExam = mockExamHistory[0];
+
+  const handleSelectTab = (nextTab: AppTab) => {
+    if (
+      activeTab === 'mock-exam' &&
+      isMockExamInProgress &&
+      nextTab !== 'mock-exam' &&
+      !window.confirm(
+        'Bạn đang trong phòng thi thử 4 kỹ năng. Rời khỏi tab này sẽ làm mất bài thi hiện tại. Bạn có chắc muốn thoát?'
+      )
+    ) {
+      return;
+    }
+    setActiveTab(nextTab);
+  };
+
+  const handleSavePassageProgress = (passageId: string, record: ReadingPassageRecord) => {
+    setReadingProgress((prev) => {
+      const existing = prev[passageId];
+      if (!existing || record.bestCorrect >= existing.bestCorrect) {
+        return { ...prev, [passageId]: record };
+      }
+      return prev;
+    });
+  };
 
   const handleToggleMastered = (cardId: string) => {
     setMasteredCardIds((prev) =>
@@ -113,6 +149,7 @@ export function App() {
       examSummary,
       completedDays,
       mockExamHistory,
+      readingProgress,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -141,6 +178,9 @@ export function App() {
       if (Array.isArray(data.mockExamHistory)) {
         setMockExamHistory(data.mockExamHistory as MockExamRecord[]);
       }
+      if (data.readingProgress && typeof data.readingProgress === 'object') {
+        setReadingProgress(data.readingProgress as Record<string, ReadingPassageRecord>);
+      }
       setSyncNotice('Đã khôi phục tiến độ học thành công!');
     } catch {
       setSyncNotice('File JSON không hợp lệ, không thể nhập.');
@@ -152,7 +192,7 @@ export function App() {
     <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 lg:flex-row">
       <Sidebar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectTab}
         masteredVocabCount={masteredCardIds.length}
         totalVocabCount={totalVocabCount}
       />
@@ -180,12 +220,14 @@ export function App() {
 
         {activeTab === 'dashboard' && (
           <DashboardView
-            onNavigate={setActiveTab}
+            onNavigate={handleSelectTab}
             masteredVocabCount={masteredCardIds.length}
             totalVocabCount={totalVocabCount}
             savedWritingsCount={savedWritings.length}
             practicedSpeakingCount={practicedSpeakingCount}
             examSummary={examSummary}
+            completedReadingPassagesCount={completedReadingPassagesCount}
+            latestMockExam={latestMockExam}
             completedDays={completedDays}
             onToggleDay={handleToggleDay}
             canInstallPWA={Boolean(installPrompt)}
@@ -201,9 +243,23 @@ export function App() {
         {activeTab === 'mock-exam' && (
           <MockExamRoomView
             examHistory={mockExamHistory}
-            onSaveRecord={(record) =>
-              setMockExamHistory((prev) => [record, ...prev.slice(0, 19)])
-            }
+            onExamActiveChange={setIsMockExamInProgress}
+            onSaveRecord={(record) => {
+              setMockExamHistory((prev) => [record, ...prev.slice(0, 19)]);
+              setExamSummary((prev) => ({
+                ...prev,
+                listeningBestScore: Math.max(prev.listeningBestScore ?? 0, record.listeningScore),
+                listeningCorrectCount: Math.max(
+                  prev.listeningCorrectCount ?? 0,
+                  record.listeningCorrect
+                ),
+                readingBestScore: Math.max(prev.readingBestScore ?? 0, record.readingScore),
+                readingCorrectCount: Math.max(
+                  prev.readingCorrectCount ?? 0,
+                  record.readingCorrect
+                ),
+              }));
+            }}
           />
         )}
 
@@ -230,6 +286,8 @@ export function App() {
 
         {activeTab === 'reading' && (
           <ReadingExamView
+            readingProgress={readingProgress}
+            onSavePassageProgress={handleSavePassageProgress}
             onFinishExam={(score, correctCount) =>
               setExamSummary((prev) => ({
                 ...prev,

@@ -6,6 +6,7 @@ import {
   FileText,
   Headphones,
   LayoutDashboard,
+  LayoutGrid,
   Menu,
   Mic,
   Phone,
@@ -63,8 +64,9 @@ const NAV_ITEMS: {
   {
     id: 'reading',
     label: 'Luyện Reading',
-    sublabel: '4 Passages · 40 câu (60p)',
+    sublabel: '3 Bộ đề · 12 Topics (Dễ→Khó)',
     icon: BookOpen,
+    badge: '12',
   },
   {
     id: 'listening',
@@ -86,10 +88,9 @@ const MOBILE_BOTTOM_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+  { id: 'reading', label: 'Đọc', icon: BookOpen },
+  { id: 'listening', label: 'Nghe', icon: Headphones },
   { id: 'mock-exam', label: 'Thi thử', icon: ClipboardCheck },
-  { id: 'vocab', label: 'Từ vựng', icon: Brain },
-  { id: 'writing', label: 'Viết', icon: FileText },
-  { id: 'speaking', label: 'Nói', icon: Mic },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -271,6 +272,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
           );
         })}
+        <button
+          onClick={() => setMobileOpen(true)}
+          className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1 text-[10px] font-bold transition ${
+            ['vocab', 'writing', 'speaking', 'grammar'].includes(activeTab)
+              ? 'text-blue-600'
+              : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <LayoutGrid className="h-5 w-5" />
+          <span>Thêm</span>
+        </button>
       </nav>
     </>
   );

@@ -25,7 +25,7 @@ import {
   EXAM_UPDATES_2025_2026,
   SPRINT_7_DAYS_PLAN,
 } from '../data/examGuideData';
-import type { AppTab, ExamAttemptSummary } from '../types/vstep';
+import type { AppTab, ExamAttemptSummary, MockExamRecord } from '../types/vstep';
 
 interface DashboardViewProps {
   onNavigate: (tab: AppTab) => void;
@@ -34,6 +34,8 @@ interface DashboardViewProps {
   savedWritingsCount: number;
   practicedSpeakingCount: number;
   examSummary: ExamAttemptSummary;
+  completedReadingPassagesCount: number;
+  latestMockExam?: MockExamRecord;
   completedDays: number[];
   onToggleDay: (day: number) => void;
   canInstallPWA: boolean;
@@ -56,6 +58,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   savedWritingsCount,
   practicedSpeakingCount,
   examSummary,
+  completedReadingPassagesCount,
+  latestMockExam,
   completedDays,
   onToggleDay,
   canInstallPWA,
@@ -114,8 +118,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </h1>
             <p className="text-sm leading-relaxed text-blue-100 sm:text-base">
               Tích hợp trọn bộ Mindmap 14 chủ đề + 5 chủ đề mới (AI, Giáo dục số, Sống xanh, Sức
-              khỏe tinh thần, Tiêu dùng hiện đại), phòng luyện Writing/Speaking theo Template và đề
-              thi thử Reading 40 câu / Listening 35 câu sát phòng thi máy tính.
+              khỏe tinh thần, Tiêu dùng hiện đại), phòng luyện Writing/Speaking theo Template và 3 bộ
+              đề Reading (12 Topics từ B1 Dễ đến B2–C1) / Listening 35 câu sát phòng thi máy tính.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
@@ -165,11 +169,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onNavigate('reading')}
               className="rounded-xl bg-white/10 p-3.5 text-left backdrop-blur-xs transition hover:bg-white/20"
             >
-              <div className="text-xs text-blue-200">Điểm Reading thử</div>
+              <div className="text-xs text-blue-200">Reading (12 Topics)</div>
               <div className="mt-1 font-mono text-2xl font-bold">
                 {examSummary.readingBestScore !== undefined
                   ? `${examSummary.readingBestScore.toFixed(1)}/10`
                   : 'Chưa thi'}
+              </div>
+              <div className="mt-0.5 text-[11px] text-blue-200">
+                Đã luyện: {completedReadingPassagesCount}/12 bài
               </div>
             </button>
             <button
@@ -182,6 +189,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   ? `${examSummary.listeningBestScore.toFixed(1)}/10`
                   : 'Chưa thi'}
               </div>
+              {latestMockExam && (
+                <div className="mt-0.5 text-[11px] text-amber-200">
+                  Mock gần nhất: {latestMockExam.averageScore.toFixed(1)}/10
+                </div>
+              )}
             </button>
           </div>
         </div>
@@ -199,8 +211,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           },
           {
             tab: 'reading' as AppTab,
-            title: 'Reading · 40 câu',
-            desc: 'Chia đôi màn hình trái-phải chuẩn phòng thi, giải thích từng câu.',
+            title: 'Reading · 3 Bộ đề (12 Topics)',
+            desc: 'Thi 40 câu hoặc luyện lẻ từng Topic từ B1 Dễ đến B2–C1, có từ vựng gợi ý.',
             icon: BookOpen,
             color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
           },
@@ -250,16 +262,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section className="grid gap-6 lg:grid-cols-12">
         {/* Máy tính quy đổi điểm VSTEP */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
-          <div className="mb-4 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-              <Calculator className="h-5 w-5" />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                <Calculator className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Máy tính điểm đậu B1 VSTEP</h2>
+                <p className="text-xs text-slate-500">
+                  Thang 0–10 mỗi kỹ năng, trung bình cộng làm tròn đến 0.5
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">Máy tính điểm đậu B1 VSTEP</h2>
-              <p className="text-xs text-slate-500">
-                Thang 0–10 mỗi kỹ năng, trung bình cộng làm tròn đến 0.5
-              </p>
-            </div>
+            {(examSummary.listeningBestScore !== undefined ||
+              examSummary.readingBestScore !== undefined ||
+              latestMockExam) && (
+              <button
+                onClick={() =>
+                  setScores((prev) => ({
+                    listening:
+                      examSummary.listeningBestScore ??
+                      latestMockExam?.listeningScore ??
+                      prev.listening,
+                    reading:
+                      examSummary.readingBestScore ??
+                      latestMockExam?.readingScore ??
+                      prev.reading,
+                    writing: latestMockExam?.writingScore ?? prev.writing,
+                    speaking: latestMockExam?.speakingScore ?? prev.speaking,
+                  }))
+                }
+                className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition hover:bg-blue-100"
+              >
+                Nạp điểm thi thử của tôi
+              </button>
+            )}
           </div>
 
           <div className="space-y-4">

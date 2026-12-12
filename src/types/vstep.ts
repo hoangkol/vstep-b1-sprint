@@ -149,9 +149,29 @@ export interface ReadingPassage {
   levelTag: string;
   title: string;
   isUpdate2026?: boolean;
+  difficulty?: 'easy' | 'medium' | 'hard';
+  topicTag?: string;
+  glossary?: { word: string; vi: string }[];
   paragraphs: string[];
   highlightWords?: string[];
   questions: ReadingQuestion[];
+}
+
+export interface ReadingExamSet {
+  id: string;
+  title: string;
+  subtitle: string;
+  difficultyLabel: string;
+  difficulty: 'easy' | 'medium' | 'hard';
+  isUpdate2026?: boolean;
+  passages: ReadingPassage[];
+}
+
+export interface ReadingPassageRecord {
+  bestCorrect: number;
+  total: number;
+  bestScore: number;
+  updatedAt: string;
 }
 
 export interface ListeningLine {

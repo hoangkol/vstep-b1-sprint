@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { LISTENING_TRACKS } from '../data/listeningData';
+import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useSpeech } from '../hooks/useSpeech';
 import { useTimer } from '../hooks/useTimer';
 
@@ -30,14 +31,17 @@ function roundToHalf(value: number): number {
 
 export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishExam }) => {
   const [activePart, setActivePart] = useState<1 | 2 | 3>(1);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [answers, setAnswers] = useLocalStorage<Record<number, number>>(
+    'vstep_b1_listening_inprogress',
+    {}
+  );
   const [submitted, setSubmitted] = useState(false);
 
   // Chế độ thi thật (nghe 1 lần) vs Ôn tập (nghe lại thoải mái)
   const [strictExamMode, setStrictExamMode] = useState(false);
   const [playedTracks, setPlayedTracks] = useState<string[]>([]);
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null);
-  const [playbackRate, setPlaybackRate] = useState<number>(0.95);
+  const [playbackRate, setPlaybackRate] = useState<number>(1.0);
   const [showTranscriptIds, setShowTranscriptIds] = useState<string[]>([]);
   const [saveToast, setSaveToast] = useState('');
 
@@ -84,14 +88,33 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
 
   const scoreStats = useMemo(() => {
     let correct = 0;
+    const byPart: Record<1 | 2 | 3, { correct: number; total: number }> = {
+      1: { correct: 0, total: 0 },
+      2: { correct: 0, total: 0 },
+      3: { correct: 0, total: 0 },
+    };
     for (const t of LISTENING_TRACKS) {
       for (const q of t.questions) {
-        if (answers[q.id] === q.correctIndex) correct += 1;
+        byPart[t.partNumber].total += 1;
+        if (answers[q.id] === q.correctIndex) {
+          correct += 1;
+          byPart[t.partNumber].correct += 1;
+        }
       }
     }
     const rawScore = (correct / totalQuestions) * 10;
-    return { correct, vstepScore: roundToHalf(rawScore) };
+    return { correct, vstepScore: roundToHalf(rawScore), byPart };
   }, [answers, totalQuestions]);
+
+  const activePartQuestions = useMemo(
+    () => tracksInPart.flatMap((t) => t.questions),
+    [tracksInPart]
+  );
+
+  const scrollToQuestion = (qId: number) => {
+    const el = document.getElementById(`listening-q-${qId}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   const handlePlayTrack = (trackId: string) => {
     const track = LISTENING_TRACKS.find((t) => t.id === trackId);
@@ -273,7 +296,10 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
             {!submitted && (
               <button
                 onClick={() => {
-                  setSaveToast(`BÀI LÀM PART ${activePart} ĐÃ ĐƯỢC LƯU VÀO HỆ THỐNG`);
+                  setAnswers((prev) => ({ ...prev }));
+                  setSaveToast(
+                    `ĐÃ LƯU BÀI LÀM PART ${activePart} VÀO BỘ NHỚ TRÌNH DUYỆT`
+                  );
                   window.setTimeout(() => setSaveToast(''), 2500);
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
@@ -310,19 +336,62 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
       {/* Result Banner */}
       {submitted && (
         <div className="rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-5 shadow-xs">
-          <span className="rounded-full bg-emerald-600 px-3 py-0.5 text-xs font-bold text-white">
-            Kết quả thi thử Listening
-          </span>
-          <h2 className="mt-2 text-2xl font-extrabold text-emerald-950">
-            Đúng {scoreStats.correct}/{totalQuestions} câu · Quy đổi:{' '}
-            <span className="font-mono text-blue-700">{scoreStats.vstepScore.toFixed(1)} / 10</span>
-          </h2>
-          <p className="mt-1 text-xs text-emerald-900 sm:text-sm">
-            Mẹo B1: Chỉ cần đúng từ 14/35 câu trở lên là đạt ~4.0/10. Hãy bấm "Xem Transcript" dưới
-            mỗi bài để kiểm tra lại từ khóa đã nghe nhầm!
-          </p>
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <span className="rounded-full bg-emerald-600 px-3 py-0.5 text-xs font-bold text-white">
+                Kết quả thi thử Listening
+              </span>
+              <h2 className="mt-2 text-2xl font-extrabold text-emerald-950">
+                Đúng {scoreStats.correct}/{totalQuestions} câu · Quy đổi:{' '}
+                <span className="font-mono text-blue-700">{scoreStats.vstepScore.toFixed(1)} / 10</span>
+              </h2>
+              <p className="mt-1 text-xs text-emerald-900 sm:text-sm">
+                Mẹo B1: Chỉ cần đúng từ 14/35 câu trở lên là đạt ~4.0/10. Hãy bấm "Xem Transcript" dưới
+                mỗi bài để kiểm tra lại từ khóa đã nghe nhầm!
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {([1, 2, 3] as const).map((p) => (
+                <div
+                  key={p}
+                  className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-center"
+                >
+                  <div className="text-[10px] font-bold text-slate-500">Part {p}</div>
+                  <div className="font-mono text-xs font-extrabold text-emerald-800">
+                    {scoreStats.byPart[p].correct}/{scoreStats.byPart[p].total}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
+
+      {/* Question Navigator for Active Part */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-2xs">
+        <span className="mr-1 text-[11px] font-bold text-slate-500">
+          Câu hỏi Part {activePart}:
+        </span>
+        {activePartQuestions.map((q) => {
+          const chosen = answers[q.id];
+          const isOk = chosen === q.correctIndex;
+          let pillCls = 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+          if (submitted) {
+            pillCls = isOk ? 'bg-emerald-600 text-white' : 'bg-rose-500 text-white';
+          } else if (chosen !== undefined) {
+            pillCls = 'bg-sky-600 text-white';
+          }
+          return (
+            <button
+              key={q.id}
+              onClick={() => scrollToQuestion(q.id)}
+              className={`h-7 min-w-7 rounded-lg px-1.5 font-mono text-xs font-bold transition ${pillCls}`}
+            >
+              {q.id}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Tracks in Active Part */}
       <div className="space-y-5">
@@ -451,6 +520,7 @@ export const ListeningExamView: React.FC<ListeningExamViewProps> = ({ onFinishEx
                   return (
                     <div
                       key={q.id}
+                      id={`listening-q-${q.id}`}
                       className="rounded-xl border border-slate-200 bg-slate-50/40 p-4"
                     >
                       <div className="mb-2 flex items-start justify-between gap-2">

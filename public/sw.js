@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vstep-b1-sprint-v3';
+const CACHE_NAME = 'vstep-b1-sprint-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

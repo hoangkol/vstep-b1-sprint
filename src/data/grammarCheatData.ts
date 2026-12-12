@@ -158,3 +158,70 @@ export const ANTI_FAIL_CHECKLIST = [
   'Speaking: Khi máy bắt đầu thu âm, không im lặng quá 3 giây. Nếu bí ý, hãy dùng câu câu giờ tự nhiên như "Well, that is an interesting question. Let me think for a second..." hoặc nhắc lại đề bài bằng cách paraphrase.',
   'Luôn kiểm tra nút "LƯU BÀI" sau mỗi Part trên phần mềm thi máy tính.',
 ];
+
+export interface GrammarQuizItem {
+  id: number;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  explanationVi: string;
+}
+
+export const GRAMMAR_QUICK_QUIZ: GrammarQuizItem[] = [
+  {
+    id: 1,
+    question: 'In recent years, artificial intelligence ______ how students study at university.',
+    options: ['changed', 'has changed', 'will changing', 'was change'],
+    correctIndex: 1,
+    explanationVi: 'Cụm "In recent years" đi với thì Hiện tại hoàn thành (has/have + V3/ed).',
+  },
+  {
+    id: 2,
+    question: '______ the heavy rain, many commuters still arrived at the office on time.',
+    options: ['Although', 'Because', 'Despite', 'However'],
+    correctIndex: 2,
+    explanationVi: '"the heavy rain" là cụm danh từ nên dùng "Despite" (hoặc In spite of). "Although" cần theo sau bởi mệnh đề S + V.',
+  },
+  {
+    id: 3,
+    question: 'If I ______ more free time, I would join an English speaking club every weekend.',
+    options: ['have', 'had', 'will have', 'having'],
+    correctIndex: 1,
+    explanationVi: 'Câu điều kiện loại 2 diễn tả giả định không có thật ở hiện tại: If + S + V2/ed, S + would + V.',
+  },
+  {
+    id: 4,
+    question: 'Many flights were delayed ______ the severe storm near the airport.',
+    options: ['because of', 'because', 'although', 'therefore'],
+    correctIndex: 0,
+    explanationVi: '"the severe storm" là cụm danh từ nên dùng "because of" / "due to" thay vì "because".',
+  },
+  {
+    id: 5,
+    question: 'Public transport is affordable; ______, it helps reduce air pollution in big cities.',
+    options: ['however', 'moreover', 'despite', 'although'],
+    correctIndex: 1,
+    explanationVi: 'Hai vế bổ sung ý tích cực cho nhau nên dùng "moreover" (hơn nữa), đặt giữa dấu ";" và dấu ",".',
+  },
+  {
+    id: 6,
+    question: 'Last summer, my family ______ to Da Nang and stayed near the beach for four days.',
+    options: ['travel', 'has traveled', 'traveled', 'will travel'],
+    correctIndex: 2,
+    explanationVi: 'Có mốc thời gian quá khứ xác định "Last summer" -> dùng Quá khứ đơn (V2/ed).',
+  },
+  {
+    id: 7,
+    question: 'Local authorities ______ invest more money in green parks to improve mental health.',
+    options: ['should', 'have', 'ought', 'want'],
+    correctIndex: 0,
+    explanationVi: 'Sau "should" là động từ nguyên mẫu "invest" (khuyên nhủ/nêu giải pháp). "Ought" cần có "to".',
+  },
+  {
+    id: 8,
+    question: '______ online courses are very flexible, some learners miss face-to-face interaction.',
+    options: ['Because of', 'Although', 'However', 'In addition'],
+    correctIndex: 1,
+    explanationVi: 'Hai mệnh đề S + V mang nghĩa đối lập ("linh hoạt" vs "thiếu tương tác trực tiếp") -> dùng "Although".',
+  },
+];

@@ -30,6 +30,14 @@ interface QuizQuestion {
   correctIndex: number;
 }
 
+function hashString(str: string, seed: number): number {
+  let h = seed * 37 + 17;
+  for (let i = 0; i < str.length; i += 1) {
+    h = (h * 31 + str.charCodeAt(i)) % 1000003;
+  }
+  return h;
+}
+
 export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
   masteredCardIds,
   onToggleMastered,
@@ -42,6 +50,7 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
   // Flashcard state
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [unmasteredOnly, setUnmasteredOnly] = useState(false);
 
   // Quiz state
   const [quizSeed, setQuizSeed] = useState(1);
@@ -77,32 +86,65 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
 
   const quizQuestions: QuizQuestion[] = useMemo(() => {
     const pool = activeTopic.cards.length >= 4 ? activeTopic.cards : allCards;
-    // Deterministic pseudo-shuffle based on quizSeed + topic id
-    const shuffled = [...pool].sort((a, b) => {
-      const ha = (a.id.charCodeAt(0) * 31 + quizSeed * 17) % 97;
-      const hb = (b.id.charCodeAt(0) * 31 + quizSeed * 17) % 97;
-      return ha - hb;
-    });
+    const shuffled = [...pool].sort(
+      (a, b) => hashString(a.id, quizSeed) - hashString(b.id, quizSeed)
+    );
     const picked = shuffled.slice(0, Math.min(8, shuffled.length));
 
     return picked.map((card, idx) => {
-      const distractors = allCards
+      const seenMeanings = new Set<string>([card.meaning]);
+      const distractors: string[] = [];
+      const sortedPool = [...allCards]
         .filter((c) => c.id !== card.id)
-        .sort((a, b) => {
-          const ha = (a.phrase.length * 13 + idx * 7 + quizSeed * 11) % 53;
-          const hb = (b.phrase.length * 13 + idx * 7 + quizSeed * 11) % 53;
-          return ha - hb;
-        })
-        .slice(0, 3)
-        .map((c) => c.meaning);
+        .sort(
+          (a, b) =>
+            hashString(`${a.id}-${idx}`, quizSeed + 7) -
+            hashString(`${b.id}-${idx}`, quizSeed + 7)
+        );
+
+      for (const candidate of sortedPool) {
+        if (!seenMeanings.has(candidate.meaning)) {
+          seenMeanings.add(candidate.meaning);
+          distractors.push(candidate.meaning);
+          if (distractors.length === 3) break;
+        }
+      }
 
       const rawOptions = [card.meaning, ...distractors];
-      const correctPos = (idx + quizSeed) % 4;
+      const correctPos = (idx + quizSeed) % rawOptions.length;
       const options = [...rawOptions];
       [options[0], options[correctPos]] = [options[correctPos], options[0]];
       return { card, options, correctIndex: correctPos };
     });
   }, [activeTopic, allCards, quizSeed]);
+
+  const flashcardPool = useMemo(() => {
+    if (!unmasteredOnly) return activeTopic.cards;
+    return activeTopic.cards.filter((c) => !masteredCardIds.includes(c.id));
+  }, [activeTopic.cards, masteredCardIds, unmasteredOnly]);
+
+  const safeCardIndex =
+    flashcardPool.length > 0 ? Math.min(cardIndex, flashcardPool.length - 1) : 0;
+  const currentCard = flashcardPool[safeCardIndex];
+
+  const quizStats = useMemo(() => {
+    let answered = 0;
+    let correct = 0;
+    const newlyCorrectCardIds: string[] = [];
+    quizQuestions.forEach((q, idx) => {
+      const chosen = quizAnswers[idx];
+      if (chosen !== undefined) {
+        answered += 1;
+        if (chosen === q.correctIndex) {
+          correct += 1;
+          if (!masteredCardIds.includes(q.card.id)) {
+            newlyCorrectCardIds.push(q.card.id);
+          }
+        }
+      }
+    });
+    return { answered, correct, newlyCorrectCardIds };
+  }, [quizQuestions, quizAnswers, masteredCardIds]);
 
   const handleSelectTopic = (id: string) => {
     setSelectedTopicId(id);
@@ -110,8 +152,6 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
     setIsFlipped(false);
     setQuizAnswers({});
   };
-
-  const currentCard = activeTopic.cards[cardIndex] || activeTopic.cards[0];
 
   const branchToneStyles = {
     pro: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
@@ -383,118 +423,157 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
           )}
 
           {/* MODE 2: FLASHCARD */}
-          {mode === 'flashcard' && currentCard && (
+          {mode === 'flashcard' && (
             <div className="mx-auto max-w-xl space-y-5 py-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
                 <span>
-                  Thẻ {cardIndex + 1} / {activeTopic.cards.length} · Nhánh: {currentCard.branch}
+                  {flashcardPool.length > 0
+                    ? `Thẻ ${safeCardIndex + 1} / ${flashcardPool.length} · Nhánh: ${currentCard.branch}`
+                    : '0 thẻ cần ôn'}
                 </span>
-                <span>Bấm vào thẻ để lật mặt</span>
-              </div>
-
-              <div
-                onClick={() => setIsFlipped((prev) => !prev)}
-                className="perspective-1000 cursor-pointer select-none"
-              >
-                <div
-                  className={`transform-style-3d relative min-h-[260px] w-full transition-transform duration-500 ${
-                    isFlipped ? 'rotate-y-180' : ''
+                <button
+                  onClick={() => {
+                    setUnmasteredOnly((v) => !v);
+                    setCardIndex(0);
+                    setIsFlipped(false);
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                    unmasteredOnly
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  {/* Front */}
-                  <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-6 text-center shadow-sm">
-                    <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">
-                      Tiếng Anh {currentCard.pos ? `(${currentCard.pos})` : ''}
-                    </span>
-                    <div className="mt-4 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-                      {currentCard.phrase}
-                    </div>
-                    {currentCard.ipa && (
-                      <div className="mt-2 font-mono text-sm text-slate-500">{currentCard.ipa}</div>
-                    )}
-                    {isSupported && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          speakText(currentCard.phrase, {
-                            audioUrl: VOCAB_AUDIO_MAP[currentCard.id],
-                          });
-                        }}
-                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-700 shadow-xs transition hover:bg-blue-600 hover:text-white"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                        Nghe phát âm
-                      </button>
-                    )}
-                  </div>
+                  {unmasteredOnly ? 'Đang lọc: Chỉ từ chưa thuộc' : 'Chỉ ôn từ chưa thuộc'}
+                </button>
+              </div>
 
-                  {/* Back */}
-                  <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-6 text-center shadow-sm">
-                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                      Nghĩa &amp; Ví dụ B1
-                    </span>
-                    <div className="mt-3 text-xl font-extrabold text-emerald-950 sm:text-2xl">
-                      {currentCard.meaning}
-                    </div>
-                    <p className="mt-3 max-w-md rounded-xl bg-white/80 p-3 text-sm italic text-slate-700">
-                      "{currentCard.example}"
-                    </p>
-                    {isSupported && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          speakText(currentCard.example);
-                        }}
-                        className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-xs hover:bg-emerald-600 hover:text-white"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" />
-                        Đọc cả câu ví dụ
-                      </button>
-                    )}
-                  </div>
+              {!currentCard ? (
+                <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-8 text-center">
+                  <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+                  <h3 className="mt-3 text-base font-extrabold text-emerald-950">
+                    Tuyệt vời! Bạn đã thuộc toàn bộ từ vựng chủ đề này!
+                  </h3>
+                  <p className="mt-1 text-xs text-emerald-800">
+                    Hãy bấm tắt bộ lọc để ôn lại toàn bộ thẻ hoặc chuyển sang chủ đề mới.
+                  </p>
+                  <button
+                    onClick={() => setUnmasteredOnly(false)}
+                    className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    Xem lại tất cả thẻ
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div
+                    onClick={() => setIsFlipped((prev) => !prev)}
+                    className="perspective-1000 cursor-pointer select-none"
+                  >
+                    <div
+                      className={`transform-style-3d relative min-h-[260px] w-full transition-transform duration-500 ${
+                        isFlipped ? 'rotate-y-180' : ''
+                      }`}
+                    >
+                      {/* Front */}
+                      <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-6 text-center shadow-sm">
+                        <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">
+                          Tiếng Anh {currentCard.pos ? `(${currentCard.pos})` : ''}
+                        </span>
+                        <div className="mt-4 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                          {currentCard.phrase}
+                        </div>
+                        {currentCard.ipa && (
+                          <div className="mt-2 font-mono text-sm text-slate-500">
+                            {currentCard.ipa}
+                          </div>
+                        )}
+                        {isSupported && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              speakText(currentCard.phrase, {
+                                audioUrl: VOCAB_AUDIO_MAP[currentCard.id],
+                              });
+                            }}
+                            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-700 shadow-xs transition hover:bg-blue-600 hover:text-white"
+                          >
+                            <Volume2 className="h-4 w-4" />
+                            Nghe phát âm
+                          </button>
+                        )}
+                      </div>
 
-              {/* Flashcard Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  onClick={() => {
-                    setIsFlipped(false);
-                    setCardIndex((prev) =>
-                      prev === 0 ? activeTopic.cards.length - 1 : prev - 1
-                    );
-                  }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  Thẻ trước
-                </button>
+                      {/* Back */}
+                      <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50 p-6 text-center shadow-sm">
+                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                          Nghĩa &amp; Ví dụ B1
+                        </span>
+                        <div className="mt-3 text-xl font-extrabold text-emerald-950 sm:text-2xl">
+                          {currentCard.meaning}
+                        </div>
+                        <p className="mt-3 max-w-md rounded-xl bg-white/80 p-3 text-sm italic text-slate-700">
+                          "{currentCard.example}"
+                        </p>
+                        {isSupported && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              speakText(currentCard.example);
+                            }}
+                            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-xs hover:bg-emerald-600 hover:text-white"
+                          >
+                            <Volume2 className="h-3.5 w-3.5" />
+                            Đọc cả câu ví dụ
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
 
-                <button
-                  onClick={() => onToggleMastered(currentCard.id)}
-                  className={`inline-flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold transition ${
-                    masteredCardIds.includes(currentCard.id)
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-amber-100 text-amber-900 hover:bg-amber-200'
-                  }`}
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  {masteredCardIds.includes(currentCard.id) ? 'Đã thuộc từ này' : 'Đánh dấu đã thuộc'}
-                </button>
+                  {/* Flashcard Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => {
+                        setIsFlipped(false);
+                        setCardIndex((prev) =>
+                          prev === 0 ? flashcardPool.length - 1 : prev - 1
+                        );
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Thẻ trước
+                    </button>
 
-                <button
-                  onClick={() => {
-                    setIsFlipped(false);
-                    setCardIndex((prev) => (prev + 1) % activeTopic.cards.length);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Thẻ sau
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+                    <button
+                      onClick={() => onToggleMastered(currentCard.id)}
+                      className={`inline-flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold transition ${
+                        masteredCardIds.includes(currentCard.id)
+                          ? 'bg-emerald-600 text-white shadow-sm'
+                          : 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {masteredCardIds.includes(currentCard.id)
+                        ? 'Đã thuộc từ này'
+                        : 'Đánh dấu đã thuộc'}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setIsFlipped(false);
+                        setCardIndex((prev) => (prev + 1) % flashcardPool.length);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Thẻ sau
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -506,16 +585,36 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
                   Chọn nghĩa đúng cho các cụm từ thuộc chủ đề{' '}
                   <strong className="text-slate-900">{activeTopic.title}</strong>:
                 </div>
-                <button
-                  onClick={() => {
-                    setQuizSeed((s) => s + 1);
-                    setQuizAnswers({});
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-blue-700 shadow-2xs ring-1 ring-slate-200 hover:bg-blue-50"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Trộn lại đề
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-bold text-slate-700 ring-1 ring-slate-200">
+                    Đã làm {quizStats.answered}/{quizQuestions.length} · Đúng{' '}
+                    <span className="text-emerald-700">{quizStats.correct}</span>
+                    {quizStats.answered > 0
+                      ? ` (${Math.round((quizStats.correct / quizQuestions.length) * 100)}%)`
+                      : ''}
+                  </span>
+                  {quizStats.newlyCorrectCardIds.length > 0 && (
+                    <button
+                      onClick={() => {
+                        quizStats.newlyCorrectCardIds.forEach((id) => onToggleMastered(id));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Đánh dấu {quizStats.newlyCorrectCardIds.length} từ đúng là Đã thuộc
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setQuizSeed((s) => s + 1);
+                      setQuizAnswers({});
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-blue-700 shadow-2xs ring-1 ring-slate-200 hover:bg-blue-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Trộn lại đề
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -562,7 +661,7 @@ export const VocabMindmapView: React.FC<VocabMindmapViewProps> = ({
                           }
                           return (
                             <button
-                              key={opt}
+                              key={`${q.card.id}-${oIdx}`}
                               disabled={answered}
                               onClick={() =>
                                 setQuizAnswers((prev) => ({ ...prev, [qIdx]: oIdx }))
